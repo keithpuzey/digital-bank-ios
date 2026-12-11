@@ -177,7 +177,7 @@
         <!--ATM-->
         <scene sceneID="TAi-bK-sd2">
             <objects>
-                <viewController id="2A0-hZ-paq" userLabel="ATM" customClass="ATMViewController" customModule="Digital_Bank" customModuleProvider="target" sceneMemberID="viewController">
+                <viewController storyboardIdentifier="ATMViewController" id="2A0-hZ-paq" userLabel="ATM" customClass="ATMViewController" customModule="Digital_Bank" customModuleProvider="target" sceneMemberID="viewController">
                     <view key="view" contentMode="scaleToFill" id="qtw-zR-FPU">
                         <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>

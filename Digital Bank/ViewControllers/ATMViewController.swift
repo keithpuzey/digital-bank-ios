@@ -34,12 +34,7 @@ class ATMViewController: UIViewController {
         ATMSearch.isOn = false
   
 
-        LocationOutputView!.backgroundColor = UIColor.white
-        LocationOutputView!.layer.cornerRadius = 25
-        LocationOutputView!.layer.shadowColor = UIColor.black.cgColor
-        LocationOutputView!.layer.shadowOpacity = 0.5
-        LocationOutputView!.layer.shadowOffset = CGSize(width: 0, height: 2)
-        LocationOutputView!.layer.shadowRadius = 4
+        applyDigitalBankStyle()
  
  
         
@@ -126,6 +121,69 @@ class ATMViewController: UIViewController {
         }
     }
 
+    // MARK: - Digital Bank look and feel (matches the other tabs)
+
+    private static func dynamic(light: UInt32, dark: UInt32) -> UIColor {
+        UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) }
+    }
+    private let dbBackground = ATMViewController.dynamic(light: 0xF4F6FB, dark: 0x07111F)
+    private let dbSurface = ATMViewController.dynamic(light: 0xFFFFFF, dark: 0x0E1C31)
+    private let dbPrimary = ATMViewController.dynamic(light: 0x1463FF, dark: 0x6A9BFF)
+    private let dbOutline = ATMViewController.dynamic(light: 0xE5E9F2, dark: 0x22344F)
+
+    private func applyDigitalBankStyle() {
+        view.backgroundColor = dbBackground
+
+        // The exit icon is not needed: the ATMs tab is part of the main tab bar.
+        hideExitButton(in: view)
+
+        for toggle in [GPSLocatior, IPLocator, ATMSearch] {
+            toggle?.onTintColor = dbPrimary
+        }
+
+        LocationOutputView.backgroundColor = dbSurface
+        LocationOutputView.layer.cornerRadius = 14
+        LocationOutputView.layer.borderWidth = 1
+        LocationOutputView.layer.borderColor = dbOutline.resolvedColor(with: traitCollection).cgColor
+        LocationOutputView.layer.shadowOpacity = 0
+
+        styleSubviews(of: view)
+    }
+
+    private func hideExitButton(in root: UIView) {
+        for sub in root.subviews {
+            if let button = sub as? UIButton,
+               button.actions(forTarget: self, forControlEvent: .touchUpInside)?.contains("Logout:") == true {
+                button.isHidden = true
+            }
+            hideExitButton(in: sub)
+        }
+    }
+
+    private func styleSubviews(of root: UIView) {
+        for sub in root.subviews where sub !== LocationOutputView {
+            if let label = sub as? UILabel {
+                label.textColor = .label
+            } else if let imageView = sub as? UIImageView {
+                imageView.tintColor = dbPrimary
+            } else if let button = sub as? UIButton, !button.isHidden {
+                var config = UIButton.Configuration.filled()
+                config.title = button.configuration?.title ?? "Get Location"
+                config.baseBackgroundColor = dbPrimary
+                config.baseForegroundColor = .white
+                config.cornerStyle = .fixed
+                config.background.cornerRadius = 12
+                button.configuration = config
+            }
+            styleSubviews(of: sub)
+        }
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        LocationOutputView?.layer.borderColor = dbOutline.resolvedColor(with: traitCollection).cgColor
+    }
+
     @IBAction func Logout(_ sender: UIButton) {
         self.dismiss(animated: true, completion: nil)
     }
@@ -164,40 +222,88 @@ class ATMViewController: UIViewController {
     }
 
 
+    /// Renders the result as an aligned "label  value" list (instead of space-padded text) inside a scrollable card.
+    /// Callers still pass the same "Label: value" lines; blank lines separate multiple ATM results.
     func updateLocationOutputView(formattedInfo: String) {
-        // Remove existing subviews (labels) from LocationOutputView
         LocationOutputView.subviews.forEach { $0.removeFromSuperview() }
-        
-        // Create and configure label for formatted information
-        let formattedInfoLabel = UILabel()
-        formattedInfoLabel.textColor = UIColor.black
-        formattedInfoLabel.font = UIFont.systemFont(ofSize: 14) // Adjust font size
-        formattedInfoLabel.numberOfLines = 0
-        formattedInfoLabel.text = formattedInfo // Use the provided formatted information
 
-        // Add the formatted information label to the LocationOutputView
-        LocationOutputView.addSubview(formattedInfoLabel)
+        let scroll = UIScrollView()
+        scroll.alwaysBounceVertical = false
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        LocationOutputView.addSubview(scroll)
+        LocationOutputView.clipsToBounds = true
 
-        // Define padding values
-        let topPadding: CGFloat = 20
-        let horizontalPadding: CGFloat = 20
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 10
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(stack)
 
-        // Calculate label width
-        let labelWidth = LocationOutputView.bounds.width - 2 * horizontalPadding
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: LocationOutputView.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: LocationOutputView.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: LocationOutputView.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: LocationOutputView.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 16),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -16),
+            stack.leadingAnchor.constraint(equalTo: scroll.frameLayoutGuide.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: scroll.frameLayoutGuide.trailingAnchor, constant: -16),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -32)
+        ])
 
-        // Calculate label size based on the width and maximum height
-        let labelSize = formattedInfoLabel.sizeThatFits(CGSize(width: labelWidth, height: .greatestFiniteMagnitude))
+        var hasContent = false
+        var pendingBreak = false
+        for rawLine in formattedInfo.components(separatedBy: "\n") {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty {
+                if hasContent { pendingBreak = true }
+                continue
+            }
+            if pendingBreak {
+                let divider = UIView()
+                divider.backgroundColor = dbOutline
+                divider.heightAnchor.constraint(equalToConstant: 1).isActive = true
+                stack.addArrangedSubview(divider)
+                stack.setCustomSpacing(12, after: stack.arrangedSubviews[stack.arrangedSubviews.count - 2])
+                pendingBreak = false
+            }
+            hasContent = true
 
-        // Set the frame for the label with padding
-        formattedInfoLabel.frame = CGRect(x: horizontalPadding, y: topPadding, width: labelWidth, height: labelSize.height)
+            let parts = line.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+            let key = parts.first.map { String($0).trimmingCharacters(in: .whitespaces) } ?? line
+            let value = parts.count > 1 ? String(parts[1]).trimmingCharacters(in: .whitespaces) : ""
 
-        // Set text alignment to left
-        formattedInfoLabel.textAlignment = .left
+            if parts.count == 1 || value.isEmpty {
+                // Heading, e.g. "ATM Location:"
+                let heading = UILabel()
+                heading.text = parts.count == 1 ? line : key
+                heading.font = UIFont.systemFont(ofSize: 15, weight: .bold)
+                heading.textColor = dbPrimary
+                stack.addArrangedSubview(heading)
+                continue
+            }
+
+            let keyLabel = UILabel()
+            keyLabel.text = key
+            keyLabel.font = UIFont.systemFont(ofSize: 13, weight: .semibold)
+            keyLabel.textColor = .secondaryLabel
+            keyLabel.setContentHuggingPriority(.required, for: .horizontal)
+            keyLabel.widthAnchor.constraint(equalToConstant: 84).isActive = true
+
+            let valueLabel = UILabel()
+            valueLabel.text = value
+            valueLabel.font = UIFont.systemFont(ofSize: 16, weight: .medium)
+            valueLabel.textColor = .label
+            valueLabel.numberOfLines = 0
+
+            let row = UIStackView(arrangedSubviews: [keyLabel, valueLabel])
+            row.axis = .horizontal
+            row.alignment = .firstBaseline
+            row.spacing = 12
+            stack.addArrangedSubview(row)
+        }
     }
 
-    
-    
-    
     func processGPSApiResponse(data: Data) {
         do {
             guard let gpsJsonResponse = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
