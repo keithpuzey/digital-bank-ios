@@ -335,6 +335,7 @@ struct DBTextField: View {
     var keyboard: UIKeyboardType = .default
     var secure: Bool = false
     var capitalization: TextInputAutocapitalization = .sentences
+    var autocorrect: Bool = true
     var id: String = ""
     var multiline: Bool = false
 
@@ -358,7 +359,7 @@ struct DBTextField: View {
                     TextField(placeholder, text: $text)
                         .keyboardType(keyboard)
                         .textInputAutocapitalization(capitalization)
-                        .autocorrectionDisabled(keyboard != .default)
+                        .autocorrectionDisabled(keyboard != .default || !autocorrect)
                         .accessibilityIdentifier(id)
                 }
             }
@@ -369,7 +370,7 @@ struct DBTextField: View {
             .background(DB.surface)
             .clipShape(RoundedRectangle(cornerRadius: DB.radiusInput, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: DB.radiusInput, style: .continuous)
-                .stroke(error == nil ? DB.outlineStrong : DB.error, lineWidth: error == nil ? 1 : 1.5))
+                .stroke(error == nil ? DB.outlineStrong : DB.error, lineWidth: error == nil ? 1 : 1.5).allowsHitTesting(false))
             if let error = error {
                 Text(error).font(.system(size: 12)).foregroundColor(DB.error)
                     .accessibilityIdentifier(id.isEmpty ? "field_error" : id + "_error")
@@ -416,7 +417,7 @@ struct DBPicker<Value: Hashable>: View {
                 .background(DB.surface)
                 .clipShape(RoundedRectangle(cornerRadius: DB.radiusInput, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: DB.radiusInput, style: .continuous)
-                    .stroke(error == nil ? DB.outlineStrong : DB.error, lineWidth: error == nil ? 1 : 1.5))
+                    .stroke(error == nil ? DB.outlineStrong : DB.error, lineWidth: error == nil ? 1 : 1.5).allowsHitTesting(false))
             }
             .accessibilityIdentifier(id)
             if let error = error {
@@ -548,5 +549,18 @@ enum TransactionVisuals {
     static func shortMask(_ number: String?) -> String {
         let digits = (number ?? "").trimmingCharacters(in: .whitespaces)
         return digits.count <= 4 ? digits : "…" + digits.suffix(4)
+    }
+}
+
+/// Footer shown on Registration, Home and About.
+struct DemoDisclaimer: View {
+    var body: some View {
+        Text("Demo application \u{2014} not a real financial institution.")
+            .font(.system(size: 12))
+            .foregroundColor(DB.onSurfaceVariant)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
+            .accessibilityIdentifier("demo_disclaimer")
     }
 }

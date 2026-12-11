@@ -147,6 +147,7 @@ struct AboutView: View {
                     .accessibilityIdentifier("about_tagline")
                 Text("Version \(AppConfig.appVersion)").dbBody().accessibilityIdentifier("about_version")
                 Text("Bank API: \(AppConfig.baseURL)").dbCaption().accessibilityIdentifier("about_server")
+                DemoDisclaimer().padding(.top, 16)
             }
             .frame(maxWidth: .infinity)
         }

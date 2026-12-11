@@ -156,7 +156,7 @@ struct DBCardModifier: ViewModifier {
             .padding(padding)
             .background(DB.surface)
             .clipShape(RoundedRectangle(cornerRadius: DB.radiusCard, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: DB.radiusCard, style: .continuous).stroke(DB.outline, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: DB.radiusCard, style: .continuous).stroke(DB.outline, lineWidth: 1).allowsHitTesting(false))
     }
 }
 

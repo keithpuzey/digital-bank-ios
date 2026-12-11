@@ -19,6 +19,7 @@ struct HomeView: View {
                       onRetry: { Task { await load() } }) { summary in
                 content(summary)
             }
+            DemoDisclaimer()
         }
         .shellBar("Home")
         .task { await load() }

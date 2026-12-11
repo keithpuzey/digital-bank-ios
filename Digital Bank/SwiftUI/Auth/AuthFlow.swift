@@ -201,15 +201,18 @@ struct RegistrationView: View {
     @EnvironmentObject private var app: AppState
     @Binding var path: [AuthRoute]
 
-    @State private var title: String? = "Mr"
+    @State private var step = 1
+    @State private var title: String? = nil
     @State private var firstName = ""
     @State private var lastName = ""
-    @State private var gender = "M"
+    @State private var gender = ""
     @State private var dob: Date = Calendar.current.date(byAdding: .year, value: -30, to: Date()) ?? Date()
     @State private var dobPicked = false
+    @State private var showDobPicker = false
     @State private var ssn = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var confirmPassword = ""
     @State private var address = ""
     @State private var region = ""
     @State private var locality = ""
@@ -222,73 +225,13 @@ struct RegistrationView: View {
     @State private var busy = false
     @State private var errorMessage: String?
 
-    private let titles = ["Mr", "Mrs", "Other"]
+    private let titles = ["Mr.", "Mrs.", "Ms."]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Create a new account")
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundColor(DB.onSurface)
-
-                DBPicker(label: "Title", options: titles.map { PickerOption(value: $0, title: $0) },
-                         selection: $title, id: "titleSpinner")
-                DBTextField(label: "First Name", text: $firstName, placeholder: "First Name",
-                            capitalization: .words, id: "FnameInput")
-                DBTextField(label: "Last Name", text: $lastName, placeholder: "Last Name",
-                            capitalization: .words, id: "LnameInput")
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Gender").font(.system(size: 13, weight: .bold)).foregroundColor(DB.onSurfaceVariant)
-                    DBSegmented(options: [PickerOption(value: "M", title: "Male"), PickerOption(value: "F", title: "Female")],
-                                selection: $gender, idPrefix: "gender")
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Date of Birth").font(.system(size: 13, weight: .bold)).foregroundColor(DB.onSurfaceVariant)
-                    DatePicker("Date of Birth", selection: Binding(get: { dob }, set: { dob = $0; dobPicked = true }),
-                               in: ...Date(), displayedComponents: .date)
-                        .labelsHidden()
-                        .datePickerStyle(.compact)
-                        .accessibilityIdentifier("dobInput")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-
-                DBTextField(label: "Social Security Number", text: $ssn, placeholder: "xxxxxxxxx",
-                            keyboard: .numberPad, id: "ssnInput")
-                DBTextField(label: "Email", text: $email, placeholder: "Email", keyboard: .emailAddress,
-                            capitalization: .never, id: "emailInput")
-                DBTextField(label: "Password", text: $password, placeholder: "Password", secure: true, id: "passwordInput")
-                DBTextField(label: "Address", text: $address, placeholder: "Address", capitalization: .words, id: "addressInput")
-                DBTextField(label: "Region", text: $region, placeholder: "Region", capitalization: .words, id: "regionInput")
-                DBTextField(label: "Locality", text: $locality, placeholder: "Locality", capitalization: .words, id: "localityInput")
-                DBTextField(label: "Postal Code", text: $postalCode, placeholder: "Postal Code",
-                            capitalization: .characters, id: "zipCodeInput")
-                DBTextField(label: "Country", text: $country, placeholder: "Country", capitalization: .words, id: "countryInput")
-                DBTextField(label: "Home Phone", text: $homePhone, placeholder: "### ### ####",
-                            keyboard: .phonePad, id: "homephoneInput")
-                DBTextField(label: "Mobile Phone", text: $mobilePhone, placeholder: "### ### ####",
-                            keyboard: .phonePad, id: "mobilephoneInput")
-                DBTextField(label: "Work Phone", text: $workPhone, placeholder: "### ### ####",
-                            keyboard: .phonePad, id: "workphoneInput")
-
-                Toggle("Agree to Terms and Conditions", isOn: $agreed)
-                    .tint(DB.primary)
-                    .font(.system(size: 14))
-                    .accessibilityIdentifier("agreeCheckBox")
-
-                Button {
-                    Task { await register() }
-                } label: {
-                    if busy { ProgressView().tint(DB.onPrimary) } else { Text("Register") }
-                }
-                .buttonStyle(.dbPrimary)
-                .disabled(busy)
-                .accessibilityIdentifier("regBtn")
-
-                Button("Cancel") { path = [] }
-                    .buttonStyle(.dbSecondary)
-                    .accessibilityIdentifier("cancelBtn")
+            VStack(alignment: .leading, spacing: 16) {
+                if step == 1 { stepOne } else { stepTwo }
+                DemoDisclaimer()
             }
             .padding(DB.screenPadding)
         }
@@ -296,6 +239,25 @@ struct RegistrationView: View {
         .background(DB.background.ignoresSafeArea())
         .navigationTitle("Register")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showDobPicker) {
+            NavigationStack {
+                DatePicker("Date of Birth", selection: $dob, in: ...Date(), displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .padding()
+                    .navigationTitle("Date of Birth")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { dobPicked = true; showDobPicker = false }
+                        }
+                    }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .onChange(of: ssn) { newValue in
+            let formatted = Self.formatSSNInput(newValue)
+            if formatted != newValue { ssn = formatted }
+        }
         .alert("Error", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -303,14 +265,282 @@ struct RegistrationView: View {
         }
     }
 
-    private func formatSSN(_ text: String) -> String {
-        let digits = text.filter { $0.isNumber }
-        guard digits.count == 9 else { return text }
-        let a = digits.prefix(3)
-        let b = digits.dropFirst(3).prefix(2)
-        let c = digits.dropFirst(5)
-        return "\(a)-\(b)-\(c)"
+    // MARK: Step 1 - personal + sign-in details
+
+    private var stepOne: some View {
+        Group {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Tell us about yourself")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundColor(DB.onSurface)
+                HStack(spacing: 4) {
+                    Text("Already have an account?").dbCaption()
+                    Button("Sign in") { path = [] }
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(DB.primary)
+                        .accessibilityIdentifier("cancelBtn")
+                }
+            }
+            progressBar(fraction: 0.5)
+
+            VStack(alignment: .leading, spacing: 14) {
+                sectionHeader("person.fill", "Personal details")
+                DBPicker(label: "Title", options: titles.map { PickerOption(value: $0, title: $0) },
+                         selection: $title, id: "titleSpinner")
+                DBTextField(label: "First Name", text: $firstName, placeholder: "James",
+                            capitalization: .words, autocorrect: false, id: "FnameInput")
+                DBTextField(label: "Last Name", text: $lastName, placeholder: "Smith",
+                            capitalization: .words, autocorrect: false, id: "LnameInput")
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Gender").font(.system(size: 13, weight: .bold)).foregroundColor(DB.onSurfaceVariant)
+                    HStack(spacing: 10) {
+                        genderButton("M", symbol: "\u{2642}")
+                        genderButton("F", symbol: "\u{2640}")
+                        Spacer()
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Date of Birth").font(.system(size: 13, weight: .bold)).foregroundColor(DB.onSurfaceVariant)
+                    Button {
+                        dobPicked = true
+                        showDobPicker = true
+                    } label: {
+                        HStack {
+                            Text(dobPicked ? dobText() : "MM/DD/YYYY")
+                                .font(.system(size: 16))
+                                .foregroundColor(dobPicked ? DB.onSurface : DB.onSurfaceVariant)
+                            Spacer()
+                            Image(systemName: "calendar").foregroundColor(DB.onSurfaceVariant)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                        .background(DB.surface)
+                        .clipShape(RoundedRectangle(cornerRadius: DB.radiusInput, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: DB.radiusInput, style: .continuous)
+                            .stroke(DB.outlineStrong, lineWidth: 1).allowsHitTesting(false))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("dobInput")
+                    Text("ex. MM/DD/YYYY").font(.system(size: 12)).foregroundColor(DB.onSurfaceVariant)
+                }
+
+                DBTextField(label: "Social Security Number", text: $ssn, placeholder: "123-45-6789",
+                            helper: "Encrypted in transit and only shown masked to bank staff. ex. 123-45-6789",
+                            keyboard: .numberPad, autocorrect: false, id: "ssnInput")
+            }
+            .dbCard(padding: 16)
+
+            VStack(alignment: .leading, spacing: 14) {
+                sectionHeader("key.fill", "Sign-in details")
+                DBTextField(label: "Email Address", text: $email, placeholder: "user@gmail.com",
+                            helper: "This will be your user name.", keyboard: .emailAddress,
+                            capitalization: .never, autocorrect: false, id: "emailInput")
+                DBTextField(label: "Password", text: $password, placeholder: "", secure: true, id: "passwordInput")
+                strengthMeter
+                DBTextField(label: "Confirm Password", text: $confirmPassword, placeholder: "",
+                            error: (!confirmPassword.isEmpty && confirmPassword != password) ? "Passwords do not match" : nil,
+                            secure: true, id: "confirmPasswordInput")
+            }
+            .dbCard(padding: 16)
+
+            HStack(spacing: 10) {
+                Image(systemName: "lock.fill").font(.system(size: 12)).foregroundColor(DB.onSurfaceVariant)
+                Text("Your details are protected with 256-bit TLS encryption")
+                    .font(.system(size: 12)).foregroundColor(DB.onSurfaceVariant)
+                Spacer(minLength: 0)
+            }
+            Button {
+                goNext()
+            } label: {
+                HStack(spacing: 8) { Text("Next"); Image(systemName: "arrow.right") }
+            }
+            .buttonStyle(.dbPrimary)
+            .accessibilityIdentifier("nextBtn")
+        }
     }
+
+    // MARK: Step 2 - address, phones, terms
+
+    private var stepTwo: some View {
+        Group {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("STEP 2 OF 2")
+                    .font(.system(size: 12, weight: .bold)).tracking(1).foregroundColor(DB.primary)
+                Text("How can we reach you?")
+                    .font(.system(size: 28, weight: .bold)).foregroundColor(DB.onSurface)
+                Text("Almost done, \(firstName.trimmingCharacters(in: .whitespaces)). Add your address and phone numbers to finish opening your account.")
+                    .dbCaption()
+            }
+            progressBar(fraction: 1.0)
+
+            VStack(alignment: .leading, spacing: 14) {
+                sectionHeader("house.fill", "Home address")
+                DBTextField(label: "Address", text: $address, placeholder: "123 Digital Lane",
+                            capitalization: .words, autocorrect: false, id: "addressInput")
+                DBTextField(label: "Locality", text: $locality, placeholder: "Internet City",
+                            capitalization: .words, autocorrect: false, id: "localityInput")
+                HStack(alignment: .top, spacing: 10) {
+                    DBTextField(label: "Region", text: $region, placeholder: "CA",
+                                capitalization: .characters, autocorrect: false, id: "regionInput")
+                    DBTextField(label: "Postal Code", text: $postalCode, placeholder: "94302",
+                                capitalization: .characters, autocorrect: false, id: "zipCodeInput")
+                }
+                DBTextField(label: "Country", text: $country, placeholder: "US",
+                            capitalization: .characters, autocorrect: false, id: "countryInput")
+            }
+            .dbCard(padding: 16)
+
+            VStack(alignment: .leading, spacing: 14) {
+                sectionHeader("phone.fill", "Phone numbers")
+                DBTextField(label: "Home Phone", text: $homePhone, placeholder: "(547) 392-5436",
+                            keyboard: .phonePad, autocorrect: false, id: "homephoneInput")
+                DBTextField(label: "Mobile Phone (optional)", text: $mobilePhone, placeholder: "(547) 392-5436",
+                            keyboard: .phonePad, autocorrect: false, id: "mobilephoneInput")
+                DBTextField(label: "Work Phone (optional)", text: $workPhone, placeholder: "(547) 392-5436",
+                            helper: "ex. (547) 392-5436", keyboard: .phonePad, autocorrect: false, id: "workphoneInput")
+            }
+            .dbCard(padding: 16)
+
+            Button {
+                agreed.toggle()
+            } label: {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: agreed ? "checkmark.square.fill" : "square")
+                        .font(.system(size: 22))
+                        .foregroundColor(agreed ? DB.primary : DB.outlineStrong)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Agree the terms and policy")
+                            .font(.system(size: 14, weight: .bold)).foregroundColor(DB.onSurfaceVariant)
+                        Text("I confirm the details above are correct and agree to the Digital Bank account terms and privacy policy.")
+                            .font(.system(size: 13)).foregroundColor(DB.onSurfaceVariant)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .dbCard()
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("agreeCheckBox")
+            .accessibilityAddTraits(agreed ? .isSelected : [])
+
+            HStack {
+                Button {
+                    step = 1
+                } label: {
+                    HStack(spacing: 6) { Image(systemName: "arrow.left"); Text("Start over") }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(DB.onSurfaceVariant)
+                }
+                .accessibilityIdentifier("backBtn")
+                Spacer()
+                Button {
+                    Task { await register() }
+                } label: {
+                    if busy { ProgressView().tint(DB.onPrimary) }
+                    else { HStack(spacing: 8) { Text("Register"); Image(systemName: "checkmark") } }
+                }
+                .buttonStyle(.dbPrimary)
+                .frame(maxWidth: 170)
+                .disabled(busy)
+                .accessibilityIdentifier("regBtn")
+            }
+        }
+    }
+
+    // MARK: Pieces
+
+    private func sectionHeader(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 14)).foregroundColor(DB.primary)
+            Text(text).font(.system(size: 17, weight: .bold)).foregroundColor(DB.onSurface)
+        }
+    }
+
+    private func progressBar(fraction: CGFloat) -> some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(DB.surfaceVariant)
+                Capsule()
+                    .fill(LinearGradient(colors: [DB.primary, DB.secondary], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: geo.size.width * fraction)
+            }
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
+    }
+
+    private func genderButton(_ value: String, symbol: String) -> some View {
+        Button {
+            gender = value
+        } label: {
+            HStack(spacing: 6) {
+                Text(symbol)
+                Text(value).font(.system(size: 15, weight: .bold))
+            }
+            .foregroundColor(gender == value ? DB.onPrimaryContainer : DB.onSurface)
+            .padding(.horizontal, 20)
+            .frame(minHeight: 48)
+            .background(gender == value ? DB.primaryContainer : DB.surface)
+            .clipShape(RoundedRectangle(cornerRadius: DB.radiusInput, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: DB.radiusInput, style: .continuous)
+                .stroke(gender == value ? DB.primary : DB.outlineStrong, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("gender_\(value.lowercased())")
+        .accessibilityAddTraits(gender == value ? .isSelected : [])
+    }
+
+    private var passwordRules: [(String, Bool)] {
+        [("8+ characters", password.count >= 8),
+         ("Uppercase", password.contains { $0.isUppercase }),
+         ("Lowercase", password.contains { $0.isLowercase }),
+         ("Number", password.contains { $0.isNumber })]
+    }
+
+    private var strengthMeter: some View {
+        let rules = passwordRules
+        let met = rules.filter { $0.1 }.count
+        return VStack(alignment: .leading, spacing: 8) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(DB.surfaceVariant)
+                    Capsule().fill(met == 4 ? DB.amountPositive : DB.primary)
+                        .frame(width: geo.size.width * CGFloat(met) / 4)
+                }
+            }
+            .frame(height: 6)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 6) {
+                ForEach(rules, id: \.0) { rule in
+                    HStack(spacing: 6) {
+                        Image(systemName: rule.1 ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: 12))
+                            .foregroundColor(rule.1 ? DB.amountPositive : DB.onSurfaceVariant)
+                        Text(rule.0).font(.system(size: 12)).foregroundColor(DB.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Logic
+
+    /// Progressive SSN mask: 123 -> 123-4 -> 123-45-6789 (digits only, max 9).
+    static func formatSSNInput(_ text: String) -> String {
+        let digits = String(text.filter { $0.isNumber }.prefix(9))
+        var out = ""
+        for (index, ch) in digits.enumerated() {
+            if index == 3 || index == 5 { out.append("-") }
+            out.append(ch)
+        }
+        return out
+    }
+
+    private func formatSSN(_ text: String) -> String { Self.formatSSNInput(text) }
 
     private func dobText() -> String {
         guard dobPicked else { return "" }
@@ -324,24 +554,39 @@ struct RegistrationView: View {
         text.range(of: "^[A-Z0-9a-z._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,64}$", options: .regularExpression) != nil
     }
 
-    private func register() async {
+    private func goNext() {
         let trimmedEmail = email.trimmingCharacters(in: .whitespaces)
+        let ssnDigits = ssn.filter { $0.isNumber }.count
         let checks: [(Bool, String)] = [
+            (title == nil, "Please select your title."),
             (firstName.trimmingCharacters(in: .whitespaces).isEmpty, "Your First name is required."),
             (lastName.trimmingCharacters(in: .whitespaces).isEmpty, "Your Last name is required."),
+            (gender.isEmpty, "Please select your gender."),
+            (dobText().isEmpty, "Your Date Of Birth is Required"),
+            (ssnDigits != 9, "Enter a valid 9-digit Social Security Number."),
             (trimmedEmail.isEmpty, "Your email is required."),
             (!trimmedEmail.isEmpty && !isValidEmail(trimmedEmail), "Invalid email"),
             (password.isEmpty, "Password required"),
-            (!password.isEmpty && password.count < 8, "Create a password at least 8 characters long."),
-            (dobText().isEmpty, "Your Date Of Birth is Required"),
-            (address.isEmpty, "Your Address is Required"),
-            (locality.isEmpty, "Your Locality is Required"),
-            (region.isEmpty, "Your Region is Required"),
-            (postalCode.isEmpty, "Your Post Code is Required"),
-            (country.isEmpty, "Your Country is Required"),
-            (homePhone.isEmpty, "Your Home Phone is Required"),
-            (mobilePhone.isEmpty, "Your Mobile Phone is Required"),
-            (workPhone.isEmpty, "Your Work Phone is Required"),
+            (!password.isEmpty && !passwordRules.allSatisfy { $0.1 },
+             "Password needs 8+ characters, an uppercase letter, a lowercase letter and a number."),
+            (confirmPassword != password, "Passwords do not match")
+        ]
+        if let failed = checks.first(where: { $0.0 }) {
+            app.showToast(failed.1)
+            return
+        }
+        step = 2
+    }
+
+    private func register() async {
+        let trimmedEmail = email.trimmingCharacters(in: .whitespaces)
+        let checks: [(Bool, String)] = [
+            (address.trimmingCharacters(in: .whitespaces).isEmpty, "Your Address is Required"),
+            (locality.trimmingCharacters(in: .whitespaces).isEmpty, "Your Locality is Required"),
+            (region.trimmingCharacters(in: .whitespaces).isEmpty, "Your Region is Required"),
+            (postalCode.trimmingCharacters(in: .whitespaces).isEmpty, "Your Post Code is Required"),
+            (country.trimmingCharacters(in: .whitespaces).isEmpty, "Your Country is Required"),
+            (homePhone.trimmingCharacters(in: .whitespaces).isEmpty, "Your Home Phone is Required"),
             (!agreed, "Please agree to the Terms and Conditions.")
         ]
         if let failed = checks.first(where: { $0.0 }) {
@@ -350,7 +595,7 @@ struct RegistrationView: View {
         }
 
         let request = RegistrationRequest(
-            title: title ?? "Mr", firstName: firstName, lastName: lastName, gender: gender, dob: dobText(),
+            title: title ?? "Mr.", firstName: firstName, lastName: lastName, gender: gender, dob: dobText(),
             ssn: formatSSN(ssn), emailAddress: trimmedEmail, password: password, address: address,
             locality: locality, region: region, postalCode: postalCode, country: country,
             homePhone: homePhone, mobilePhone: mobilePhone, workPhone: workPhone)
