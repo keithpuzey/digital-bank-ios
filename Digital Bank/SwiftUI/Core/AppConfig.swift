@@ -9,7 +9,7 @@ import Foundation
 
 enum AppConfig {
 
-    static let defaultBaseURL = "https://dev.dbankdemo.com/bank/"
+    static let defaultBaseURL = "https://app.dbankdemo.com/bank/"
     static let defaultMockURL = "https://dbmobile322871.mock.blazemeter.com/"
 
     private static let baseKey = "app_constants.base_url"
