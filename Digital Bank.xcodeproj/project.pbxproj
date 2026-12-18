@@ -37,6 +37,7 @@
 		5DFB5361D5736BF448B3DC4F /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D2DF14DA93BFD8F73F0A9D2 /* RootView.swift */; };
 		5DDA76C36FB33487C98F7F01 /* RouteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D37913D2B4BBE55A6A45F57 /* RouteView.swift */; };
 		5D3572D142B63112646244C5 /* AuthFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DD9B3F581F094BEDD1932EA /* AuthFlow.swift */; };
+		E3E1EEE15BF641FC46A75408 /* MobileSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA10918E8C5BE5E2814CA835 /* MobileSignIn.swift */; };
 		5DBC587DC4B27E8558DC4FC5 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D6C44DBAD50AE1A1B151429 /* APIClient.swift */; };
 		5D2692DCEC1BF930A60781AB /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D2218F8BD3637603A4970EB /* AppConfig.swift */; };
 		5D32A6BFA8B36E4EDEF4DADD /* BankRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DF7CAB2C6A03BF47DF11330 /* BankRepository.swift */; };
@@ -101,6 +102,7 @@
 		5D2DF14DA93BFD8F73F0A9D2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		5D37913D2B4BBE55A6A45F57 /* RouteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteView.swift; sourceTree = "<group>"; };
 		5DD9B3F581F094BEDD1932EA /* AuthFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthFlow.swift; sourceTree = "<group>"; };
+		FA10918E8C5BE5E2814CA835 /* MobileSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSignIn.swift; sourceTree = "<group>"; };
 		5D6C44DBAD50AE1A1B151429 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		5D2218F8BD3637603A4970EB /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		5DF7CAB2C6A03BF47DF11330 /* BankRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BankRepository.swift; sourceTree = "<group>"; };
@@ -273,6 +275,7 @@
 			isa = PBXGroup;
 			children = (
 				5DD9B3F581F094BEDD1932EA /* AuthFlow.swift */,
+				FA10918E8C5BE5E2814CA835 /* MobileSignIn.swift */,
 			);
 			path = Auth;
 			sourceTree = "<group>";
@@ -494,6 +497,7 @@
 				5DFB5361D5736BF448B3DC4F /* RootView.swift in Sources */,
 				5DDA76C36FB33487C98F7F01 /* RouteView.swift in Sources */,
 				5D3572D142B63112646244C5 /* AuthFlow.swift in Sources */,
+				E3E1EEE15BF641FC46A75408 /* MobileSignIn.swift in Sources */,
 				5DBC587DC4B27E8558DC4FC5 /* APIClient.swift in Sources */,
 				5D2692DCEC1BF930A60781AB /* AppConfig.swift in Sources */,
 				5D32A6BFA8B36E4EDEF4DADD /* BankRepository.swift in Sources */,

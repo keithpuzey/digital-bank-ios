@@ -40,6 +40,7 @@ struct LoginView: View {
     @State private var email = "jsmith@demo.io"
     @State private var password = "Demo123!"
     @State private var busy = false
+    @State private var signInOptions: SignInOptions?
 
     var body: some View {
         ScrollView {
@@ -100,6 +101,8 @@ struct LoginView: View {
                     }
                     .accessibilityLabel("Sign in with fingerprint")
                     .accessibilityIdentifier("biometricBtn")
+
+                    otherSignInButtons
                 }
                 .padding(18)
                 .dbCard()
@@ -129,6 +132,70 @@ struct LoginView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(DB.background.ignoresSafeArea())
         .navigationBarHidden(true)
+        .task { signInOptions = await MobileSignIn.options() }
+    }
+
+    // MARK: Other sign-in methods (OAuth 2, SSO, web sign-in options)
+
+    /// Shown only for the methods the server offers; an older server has none and nothing appears.
+    @ViewBuilder
+    private var otherSignInButtons: some View {
+        if let o = signInOptions {
+            if o.oauth2?.isOn == true || o.sso?.isOn == true || o.web?.isOn == true {
+                Text("or").dbCaption()
+            }
+            if o.oauth2?.isOn == true {
+                Button(o.oauth2?.label ?? "Sign in with OAuth 2") {
+                    Task { await finish(MobileSignIn.signIn(kind: .oauth2, options: o)) }
+                }
+                .buttonStyle(.dbSecondary)
+                .disabled(busy)
+                .accessibilityIdentifier("oauthBtn")
+            }
+            if o.sso?.isOn == true {
+                Button(o.sso?.label ?? "Sign in with SSO") {
+                    Task { await finish(MobileSignIn.signIn(kind: .sso, options: o)) }
+                }
+                .buttonStyle(.dbSecondary)
+                .disabled(busy)
+                .accessibilityIdentifier("ssoBtn")
+            }
+            if o.web?.isOn == true {
+                Button("More sign-in options") {
+                    Task { await finish(MobileSignIn.signInWeb(options: o)) }
+                }
+                .font(.system(size: 14, weight: .bold))
+                .foregroundColor(DB.primary)
+                .disabled(busy)
+                .accessibilityIdentifier("webSignInBtn")
+            }
+        }
+    }
+
+    /// Stores the bank token from an OAuth 2 / SSO / web sign-in and opens the app, like a normal login.
+    private func finish(_ result: ApiResult<AuthResponse>) async {
+        busy = true
+        defer { busy = false }
+        switch result {
+        case .failure(let error):
+            if error.message != "Sign-in was cancelled." { app.showToast(error.message) }
+        case .success(let auth):
+            guard SessionStore.shared.store(auth) else {
+                app.showToast("Error. Login Failed")
+                return
+            }
+            switch await Bank.currentUser() {
+            case .success(let current):
+                SessionStore.shared.saveUser(id: current.id, username: current.username ?? "")
+                if let name = current.username { SessionStore.shared.saveUsername(name) }
+                app.signedIn()
+            case .failure(let error):
+                if !error.isSessionExpired {
+                    SessionStore.shared.clear()
+                    app.showToast(error.message)
+                }
+            }
+        }
     }
 
     // MARK: Actions
